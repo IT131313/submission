@@ -1,0 +1,877 @@
+{
+  "info": {
+    "_postman_id": "rb-ternak-klip-2024",
+    "name": "Restful-Booker API Testing - Ternak Klip",
+    "description": "Postman collection untuk QA Study Case - Restful-Booker API.\nMencakup happy path, negative scenarios, dan automated test scripts.\n\nBase URL: https://restful-booker.herokuapp.com\nDibuat oleh: QA Candidate - Ternak Klip Study Case",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://restful-booker.herokuapp.com",
+      "type": "string"
+    },
+    {
+      "key": "auth_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "POST /auth - Get Token (Valid)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-001: Verifikasi token berhasil didapat dengan kredensial valid",
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has token field', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('token');",
+                  "});",
+                  "",
+                  "pm.test('Token is a non-empty string', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.token).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "// Simpan token ke collection variable",
+                  "const jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('auth_token', jsonData.token);",
+                  "    console.log('Token saved:', jsonData.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"admin\",\n    \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth",
+              "host": ["{{base_url}}"],
+              "path": ["auth"]
+            },
+            "description": "Mendapatkan token autentikasi menggunakan kredensial valid. Token disimpan otomatis ke collection variable 'auth_token'."
+          }
+        },
+        {
+          "name": "POST /auth - Invalid Credentials (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-NEG-001: Login dengan kredensial salah harus ditolak",
+                  "pm.test('Status code is 200', function () {",
+                  "    // API ini mengembalikan 200 tapi dengan body 'Bad credentials'",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response contains Bad credentials reason', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('reason');",
+                  "    pm.expect(jsonData.reason).to.equal('Bad credentials');",
+                  "});",
+                  "",
+                  "pm.test('Response does NOT contain valid token', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.not.have.property('token');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"wronguser\",\n    \"password\": \"wrongpassword\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth",
+              "host": ["{{base_url}}"],
+              "path": ["auth"]
+            },
+            "description": "[NEGATIVE] Login dengan kredensial salah. Expected: response dengan field 'reason: Bad credentials', tanpa token."
+          }
+        },
+        {
+          "name": "POST /auth - Missing Password (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-NEG-002: Request body tidak lengkap (missing password)",
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response contains Bad credentials or error', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    const hasReason = jsonData.hasOwnProperty('reason');",
+                  "    const hasToken = jsonData.hasOwnProperty('token');",
+                  "    // Jika dapat reason = Bad credentials, atau tidak dapat token = keduanya acceptable",
+                  "    pm.expect(hasReason || !hasToken).to.be.true;",
+                  "    if (hasReason) {",
+                  "        pm.expect(jsonData.reason).to.equal('Bad credentials');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"admin\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth",
+              "host": ["{{base_url}}"],
+              "path": ["auth"]
+            },
+            "description": "[NEGATIVE] Request tanpa field password. Expected: gagal autentikasi."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Get Bookings",
+      "item": [
+        {
+          "name": "GET /booking - Get All Booking IDs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-002: Ambil semua booking ID",
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is an array', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test('Each item has bookingid field', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    if (jsonData.length > 0) {",
+                  "        jsonData.forEach(function(item) {",
+                  "            pm.expect(item).to.have.property('bookingid');",
+                  "            pm.expect(item.bookingid).to.be.a('number');",
+                  "        });",
+                  "    }",
+                  "});",
+                  "",
+                  "pm.test('Response contains at least 1 booking', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.length).to.be.above(0);",
+                  "    console.log('Total bookings found:', jsonData.length);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/booking",
+              "host": ["{{base_url}}"],
+              "path": ["booking"]
+            },
+            "description": "Mengambil daftar semua booking ID yang tersedia."
+          }
+        },
+        {
+          "name": "GET /booking - Filter by firstname",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-002b: Filter booking berdasarkan firstname",
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is an array', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.be.an('array');",
+                  "    console.log('Filtered bookings by firstname=Jim:', jsonData.length);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/booking?firstname=Jim",
+              "host": ["{{base_url}}"],
+              "path": ["booking"],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "Jim"
+                }
+              ]
+            },
+            "description": "Filter daftar booking berdasarkan firstname."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Create Booking",
+      "item": [
+        {
+          "name": "POST /booking - Create New Booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-003: Buat booking baru dengan data valid",
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has bookingid', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('bookingid');",
+                  "    pm.expect(jsonData.bookingid).to.be.a('number');",
+                  "});",
+                  "",
+                  "pm.test('Response has booking object', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('booking');",
+                  "});",
+                  "",
+                  "pm.test('Booking firstname matches input', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.booking.firstname).to.equal('Budi');",
+                  "});",
+                  "",
+                  "pm.test('Booking lastname matches input', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.booking.lastname).to.equal('Santoso');",
+                  "});",
+                  "",
+                  "pm.test('Booking totalprice matches input', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.booking.totalprice).to.equal(500000);",
+                  "});",
+                  "",
+                  "pm.test('Booking depositpaid matches input', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.booking.depositpaid).to.equal(true);",
+                  "});",
+                  "",
+                  "pm.test('Booking has bookingdates', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.booking).to.have.property('bookingdates');",
+                  "    pm.expect(jsonData.booking.bookingdates).to.have.property('checkin');",
+                  "    pm.expect(jsonData.booking.bookingdates).to.have.property('checkout');",
+                  "});",
+                  "",
+                  "// Simpan booking ID ke collection variable untuk digunakan di request selanjutnya",
+                  "const jsonData = pm.response.json();",
+                  "if (jsonData.bookingid) {",
+                  "    pm.collectionVariables.set('booking_id', jsonData.bookingid.toString());",
+                  "    console.log('Booking ID saved:', jsonData.bookingid);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"firstname\": \"Budi\",\n    \"lastname\": \"Santoso\",\n    \"totalprice\": 500000,\n    \"depositpaid\": true,\n    \"bookingdates\": {\n        \"checkin\": \"2025-06-01\",\n        \"checkout\": \"2025-06-05\"\n    },\n    \"additionalneeds\": \"Breakfast\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking",
+              "host": ["{{base_url}}"],
+              "path": ["booking"]
+            },
+            "description": "Membuat booking baru dengan data lengkap dan valid. Booking ID disimpan otomatis ke variable 'booking_id'."
+          }
+        },
+        {
+          "name": "POST /booking - Missing Required Fields (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-NEG-003: Buat booking dengan body tidak lengkap",
+                  "pm.test('Status code is 400 or 500 for incomplete body', function () {",
+                  "    // API ini seharusnya menolak request dengan body tidak lengkap",
+                  "    // Acceptable: 400 Bad Request atau 500 Internal Server Error",
+                  "    pm.expect([400, 500]).to.include(pm.response.code);",
+                  "    console.log('Actual status code for incomplete body:', pm.response.code);",
+                  "});",
+                  "",
+                  "pm.test('Response body is not empty', function () {",
+                  "    pm.expect(pm.response.text()).to.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"firstname\": \"Budi\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking",
+              "host": ["{{base_url}}"],
+              "path": ["booking"]
+            },
+            "description": "[NEGATIVE] Buat booking dengan body tidak lengkap (hanya firstname). Expected: 400/500 error."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Get Single Booking",
+      "item": [
+        {
+          "name": "GET /booking/{id} - Get Booking by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-004: Verifikasi booking yang baru dibuat",
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has firstname field', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('firstname');",
+                  "});",
+                  "",
+                  "pm.test('Response has lastname field', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('lastname');",
+                  "});",
+                  "",
+                  "pm.test('Firstname matches created booking', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.firstname).to.equal('Budi');",
+                  "});",
+                  "",
+                  "pm.test('Lastname matches created booking', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.lastname).to.equal('Santoso');",
+                  "});",
+                  "",
+                  "pm.test('Response has bookingdates with checkin and checkout', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('bookingdates');",
+                  "    pm.expect(jsonData.bookingdates).to.have.property('checkin');",
+                  "    pm.expect(jsonData.bookingdates).to.have.property('checkout');",
+                  "});",
+                  "",
+                  "pm.test('Checkin date matches created booking', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.bookingdates.checkin).to.equal('2025-06-01');",
+                  "});",
+                  "",
+                  "pm.test('Totalprice matches created booking', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.totalprice).to.equal(500000);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            },
+            "description": "Mengambil detail booking berdasarkan ID yang disimpan dari POST /booking. Memverifikasi data sesuai dengan yang dibuat."
+          }
+        },
+        {
+          "name": "GET /booking/{id} - Non-Existent ID (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-NEG-004: GET booking dengan ID yang tidak ada",
+                  "pm.test('Status code is 404 for non-existent booking', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Response body indicates not found', function () {",
+                  "    const responseText = pm.response.text();",
+                  "    // API ini mengembalikan plain text 'Not Found'",
+                  "    pm.expect(responseText.toLowerCase()).to.include('not found');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/booking/9999999",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "9999999"]
+            },
+            "description": "[NEGATIVE] GET booking dengan ID yang tidak ada (9999999). Expected: 404 Not Found."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Update Booking",
+      "item": [
+        {
+          "name": "PUT /booking/{id} - Full Update (Valid Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-005: Update booking dengan token valid",
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has firstname field', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('firstname');",
+                  "});",
+                  "",
+                  "pm.test('Firstname updated correctly', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.firstname).to.equal('Budi Updated');",
+                  "});",
+                  "",
+                  "pm.test('Lastname updated correctly', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.lastname).to.equal('Santoso Updated');",
+                  "});",
+                  "",
+                  "pm.test('Totalprice updated correctly', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.totalprice).to.equal(750000);",
+                  "});",
+                  "",
+                  "pm.test('Checkout date updated correctly', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.bookingdates.checkout).to.equal('2025-06-10');",
+                  "});",
+                  "",
+                  "pm.test('Additionalneeds updated correctly', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.additionalneeds).to.equal('Breakfast and Dinner');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{auth_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"firstname\": \"Budi Updated\",\n    \"lastname\": \"Santoso Updated\",\n    \"totalprice\": 750000,\n    \"depositpaid\": true,\n    \"bookingdates\": {\n        \"checkin\": \"2025-06-01\",\n        \"checkout\": \"2025-06-10\"\n    },\n    \"additionalneeds\": \"Breakfast and Dinner\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            },
+            "description": "Update booking secara penuh menggunakan token autentikasi valid. Verifikasi semua field berhasil diupdate."
+          }
+        },
+        {
+          "name": "PUT /booking/{id} - Invalid Token (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-NEG-005: Update booking dengan token tidak valid",
+                  "pm.test('Status code is 403 Forbidden for invalid token', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Response indicates forbidden access', function () {",
+                  "    const responseText = pm.response.text();",
+                  "    pm.expect(responseText.toLowerCase()).to.include('forbidden');",
+                  "    console.log('Response for invalid token:', responseText);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token=invalidtoken12345"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"firstname\": \"Hacker\",\n    \"lastname\": \"Attempt\",\n    \"totalprice\": 0,\n    \"depositpaid\": false,\n    \"bookingdates\": {\n        \"checkin\": \"2025-01-01\",\n        \"checkout\": \"2025-01-02\"\n    },\n    \"additionalneeds\": \"None\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            },
+            "description": "[NEGATIVE] Update booking dengan token tidak valid. Expected: 403 Forbidden."
+          }
+        },
+        {
+          "name": "PATCH /booking/{id} - Partial Update (Valid Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-005b: Partial update booking (hanya firstname dan totalprice)",
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Firstname partially updated', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.firstname).to.equal('Budi Partial');",
+                  "});",
+                  "",
+                  "pm.test('Totalprice partially updated', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.totalprice).to.equal(600000);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{auth_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"firstname\": \"Budi Partial\",\n    \"totalprice\": 600000\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            },
+            "description": "Partial update booking — hanya mengubah beberapa field tanpa harus mengirim seluruh body."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Delete Booking",
+      "item": [
+        {
+          "name": "DELETE /booking/{id} - Delete Without Token (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-NEG-006: Hapus booking tanpa token autentikasi",
+                  "pm.test('Status code is 403 Forbidden without token', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Response indicates forbidden access', function () {",
+                  "    const responseText = pm.response.text();",
+                  "    pm.expect(responseText.toLowerCase()).to.include('forbidden');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            },
+            "description": "[NEGATIVE] Hapus booking tanpa menyertakan token. Expected: 403 Forbidden."
+          }
+        },
+        {
+          "name": "DELETE /booking/{id} - Delete With Valid Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-006: Hapus booking dengan token valid",
+                  "pm.test('Status code is 201 Created (API quirk for delete)', function () {",
+                  "    // Catatan: Restful-Booker mengembalikan 201 untuk successful DELETE (bukan 200 atau 204)",
+                  "    // Ini adalah quirk dari API ini",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response body is Created', function () {",
+                  "    pm.expect(pm.response.text()).to.equal('Created');",
+                  "});",
+                  "",
+                  "console.log('Booking ID', pm.collectionVariables.get('booking_id'), 'deleted.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            },
+            "description": "Menghapus booking menggunakan token autentikasi yang valid. Expected: 201 Created (quirk Restful-Booker API)."
+          }
+        },
+        {
+          "name": "GET /booking/{id} - Verify Deleted (Post-Delete)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-006b: Verifikasi booking sudah terhapus",
+                  "pm.test('Status code is 404 after deletion', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Response confirms booking no longer exists', function () {",
+                  "    const responseText = pm.response.text();",
+                  "    pm.expect(responseText.toLowerCase()).to.include('not found');",
+                  "});",
+                  "",
+                  "console.log('Confirmed: Booking ID', pm.collectionVariables.get('booking_id'), 'is no longer accessible.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            },
+            "description": "Verifikasi bahwa booking yang telah dihapus tidak dapat diakses lagi. Expected: 404 Not Found."
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Health Check",
+      "item": [
+        {
+          "name": "GET /ping - Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TC-API-000: Verifikasi API berjalan normal",
+                  "pm.test('Status code is 201 (API is healthy)', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable (under 3000ms)', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});",
+                  "",
+                  "console.log('API Health Check Response Time:', pm.response.responseTime + 'ms');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/ping",
+              "host": ["{{base_url}}"],
+              "path": ["ping"]
+            },
+            "description": "Health check endpoint untuk memastikan API sedang berjalan sebelum menjalankan test suite."
+          }
+        }
+      ]
+    }
+  ]
+}
